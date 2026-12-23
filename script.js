@@ -4,7 +4,7 @@ const startButton = document.getElementById('startButton');
 const replayButton = document.getElementById('replayButton');
 const intro = document.getElementById('intro');
 const reference = new Image();
-reference.src = 'assets/reference.png';
+reference.src = './reference.png';
 
 let width = 0, height = 0, targets = [], particles = [], rain = [];
 let started = false, finished = false, startTime = 0, raf = 0;
