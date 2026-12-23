@@ -1,0 +1,40 @@
+* { box-sizing: border-box; }
+html, body { width: 100%; min-height: 100%; margin: 0; }
+body {
+  background: #050607;
+  color: #f4f4f4;
+  font-family: Arial, Helvetica, sans-serif;
+  overflow: hidden;
+}
+.stage {
+  position: relative;
+  width: 100vw;
+  height: 100svh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #111719 0%, #080a0b 48%, #020303 100%);
+}
+canvas { display: block; width: min(94vw, 760px); height: min(94vw, 760px); max-height: 88svh; }
+.intro {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0,0,0,.12);
+  transition: opacity .8s ease;
+}
+.intro.hide { opacity: 0; pointer-events: none; }
+button {
+  border: 1px solid rgba(255,255,255,.72);
+  background: rgba(5,8,9,.72);
+  color: #fff;
+  padding: 15px 34px;
+  letter-spacing: .28em;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .25s ease, transform .25s ease, box-shadow .25s ease;
+}
+button:hover { background: #172326; transform: translateY(-2px); box-shadow: 0 0 24px rgba(160,220,220,.18); }
+button:focus-visible { outline: 2px solid white; outline-offset: 5px; }
+.replay { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); right: 22px; font-size: 10px; padding: 11px 17px; }
