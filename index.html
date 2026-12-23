@@ -1,19 +1,17 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#050607" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#050505">
   <title>N — The Portrait</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="stage">
-    <canvas id="portrait" aria-label="A portrait forming from falling N characters"></canvas>
-    <div class="intro" id="intro">
-      <button id="startButton" type="button">START</button>
-    </div>
-    <button class="replay" id="replayButton" type="button" hidden>REPLAY</button>
+  <main id="stage" aria-label="Animated N character portrait">
+    <canvas id="portrait" aria-label="Portrait formed from capital N characters"></canvas>
+    <div id="controls"><button id="start" type="button">START</button></div>
+    <p id="status" role="status" aria-live="polite"> </p>
   </main>
   <script src="script.js"></script>
 </body>

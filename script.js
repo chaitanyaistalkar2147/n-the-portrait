@@ -1,128 +1,101 @@
-const canvas = document.getElementById('portrait');
-const ctx = canvas.getContext('2d');
-const startButton = document.getElementById('startButton');
-const replayButton = document.getElementById('replayButton');
-const intro = document.getElementById('intro');
-const reference = new Image();
-reference.src = './reference.png';
+(() => {
+  const canvas = document.getElementById('portrait');
+  const ctx = canvas.getContext('2d');
+  const button = document.getElementById('start');
+  const status = document.getElementById('status');
+  const image = new Image();
+  image.src = './reference.jpg';
+  let points = [], particles = [], running = false, raf = 0;
+  let W = 0, H = 0, dpr = 1;
 
-let width = 0, height = 0, targets = [], particles = [], rain = [];
-let started = false, finished = false, startTime = 0, raf = 0;
-const CELL = 8;
-const FONT_SIZE = 10;
-const DURATION = 6200;
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
+    canvas.style.width = W+'px'; canvas.style.height = H+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    if(image.complete && image.naturalWidth) buildPoints();
+    if(!running) drawIdle();
+  }
 
-function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const side = Math.min(window.innerWidth * .94, 760, window.innerHeight * .88);
-  width = Math.max(1, Math.floor(side));
-  height = width;
-  canvas.width = Math.floor(width * dpr);
-  canvas.height = Math.floor(height * dpr);
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (reference.complete && reference.naturalWidth) makeTargets();
-  drawIdle();
-}
-
-function makeTargets() {
-  const off = document.createElement('canvas');
-  const octx = off.getContext('2d', { willReadFrequently: true });
-  const cols = Math.floor(width / CELL);
-  const rows = Math.floor(height / CELL);
-  off.width = cols; off.height = rows;
-  octx.fillStyle = '#fff'; octx.fillRect(0, 0, cols, rows);
-  octx.drawImage(reference, 0, 0, cols, rows);
-  const pixels = octx.getImageData(0, 0, cols, rows).data;
-  targets = [];
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const i = (y * cols + x) * 4;
-      const luminance = .2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2];
-      // Dark parts of the supplied reference become N characters.
-      if (luminance < 178) targets.push({ x: x * CELL + CELL / 2, y: y * CELL + CELL / 2, delay: Math.random() * 2100 });
+  function buildPoints(){
+    const maxW = Math.min(W*0.88, 560);
+    const maxH = H*0.72;
+    const scale = Math.min(maxW/image.naturalWidth, maxH/image.naturalHeight);
+    const drawW = image.naturalWidth*scale;
+    const drawH = image.naturalHeight*scale;
+    const left = (W-drawW)/2;
+    const top = (H-drawH)/2 - H*0.015;
+    // Sample the original photograph. Each selected dark pixel becomes one N.
+    const cols = Math.max(48, Math.min(104, Math.floor(drawW/5.1)));
+    const cellW = drawW/cols;
+    const cellH = cellW*1.72; // compensate for tall monospace glyphs
+    const rows = Math.max(1, Math.floor(drawH/cellH));
+    const off = document.createElement('canvas'); off.width=cols; off.height=rows;
+    const octx=off.getContext('2d',{willReadFrequently:true});
+    octx.fillStyle='#fff'; octx.fillRect(0,0,cols,rows);
+    octx.drawImage(image,0,0,cols,rows);
+    const data=octx.getImageData(0,0,cols,rows).data;
+    points=[];
+    const actualW=cols*cellW, actualH=rows*cellH;
+    const x0=(W-actualW)/2, y0=(H-actualH)/2-H*0.015;
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const i=(y*cols+x)*4;
+      const lum=(data[i]*.299+data[i+1]*.587+data[i+2]*.114);
+      // Keep midtones as well as shadows; dark pixels have denser letter coverage.
+      const darkness=255-lum;
+      const threshold=82 + Math.random()*38;
+      if(darkness>threshold){
+        const probability=Math.min(1,(darkness-threshold+55)/120);
+        if(Math.random()<probability){
+          points.push({x:x0+x*cellW,y:y0+y*cellH,alpha:Math.min(1,.45+darkness/420)});
+        }
+      }
     }
-  }
-  rain = Array.from({ length: Math.floor(width * .7) }, () => ({
-    x: Math.random() * width, y: Math.random() * height,
-    speed: 1.2 + Math.random() * 3.2, alpha: .12 + Math.random() * .34
-  }));
-}
-
-function drawIdle() {
-  if (started) return;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = '#050607'; ctx.fillRect(0, 0, width, height);
-}
-
-function begin() {
-  if (!targets.length) return;
-  cancelAnimationFrame(raf);
-  started = true; finished = false; startTime = performance.now();
-  particles = targets.map(t => ({
-    tx: t.x, ty: t.y,
-    x: t.x + (Math.random() - .5) * width * .7,
-    y: -Math.random() * height * 2 - height * .25,
-    delay: t.delay,
-    drift: (Math.random() - .5) * 45,
-    size: 8 + Math.random() * 2
-  }));
-  intro.classList.add('hide');
-  replayButton.hidden = true;
-  raf = requestAnimationFrame(animate);
-}
-
-function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
-
-function animate(now) {
-  const elapsed = now - startTime;
-  ctx.fillStyle = 'rgba(3,5,6,.34)'; ctx.fillRect(0, 0, width, height);
-  ctx.font = `bold ${FONT_SIZE}px 'Courier New', monospace`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-
-  // Ambient falling N characters continue behind the forming portrait.
-  for (const drop of rain) {
-    drop.y += drop.speed;
-    if (drop.y > height + 12) { drop.y = -12; drop.x = Math.random() * width; }
-    ctx.fillStyle = `rgba(170,205,195,${drop.alpha})`;
-    ctx.fillText('N', drop.x, drop.y);
+    // Ensure enough detail while retaining a natural image silhouette.
+    points=points.map(p=>({...p, sx:Math.random()*W, sy:-Math.random()*H-H*.1, delay:Math.random()*1500, landed:false}));
   }
 
-  let settled = 0;
-  for (const p of particles) {
-    const progress = Math.max(0, Math.min(1, (elapsed - p.delay) / 2300));
-    const eased = easeOutCubic(progress);
-    const x = p.x + (p.tx - p.x) * eased + Math.sin(elapsed * .002 + p.ty) * p.drift * (1 - eased);
-    const y = p.y + (p.ty - p.y) * eased;
-    ctx.fillStyle = `rgba(245,248,246,${.35 + .65 * progress})`;
-    ctx.font = `bold ${p.size}px 'Courier New', monospace`;
-    ctx.fillText('N', x, y);
-    if (progress >= 1) settled++;
+  function drawIdle(){
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#050505';ctx.fillRect(0,0,W,H);
   }
 
-  if (elapsed < DURATION) {
-    raf = requestAnimationFrame(animate);
-  } else {
-    finished = true;
-    // Crisp final pass: every target position is a clean N.
-    ctx.fillStyle = '#050607'; ctx.fillRect(0, 0, width, height);
-    ctx.font = `bold ${FONT_SIZE}px 'Courier New', monospace`;
-    for (const p of particles) {
-      ctx.fillStyle = '#f4f4f4';
-      ctx.fillText('N', p.tx, p.ty);
+  function start(){
+    if(!image.complete || !image.naturalWidth){status.textContent='Portrait image is still loading';return;}
+    cancelAnimationFrame(raf); buildPoints(); running=true; button.disabled=true; button.textContent='CREATING'; status.textContent='';
+    const startTime=performance.now();
+    const duration=4800;
+    function frame(now){
+      ctx.fillStyle='rgba(5,5,5,0.34)';ctx.fillRect(0,0,W,H);
+      const elapsed=now-startTime;
+      const progress=Math.min(1,elapsed/duration);
+      ctx.font=`bold ${Math.max(7,Math.min(11,W/72))}px monospace`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      for(const p of points){
+        const local=Math.max(0,Math.min(1,(elapsed-p.delay)/(duration-p.delay)));
+        const ease=1-Math.pow(1-local,2.4);
+        const x=p.sx+(p.x-p.sx)*ease;
+        const y=p.sy+(p.y-p.sy)*ease;
+        ctx.globalAlpha=local===0?0:p.alpha;
+        ctx.fillStyle='#f4f4f4';ctx.fillText('N',x,y);
+      }
+      ctx.globalAlpha=1;
+      if(progress<1){raf=requestAnimationFrame(frame);}else{
+        // Crisp final portrait, without trails or motion blur.
+        ctx.fillStyle='#050505';ctx.fillRect(0,0,W,H);
+        ctx.font=`bold ${Math.max(7,Math.min(11,W/72))}px monospace`;
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        for(const p of points){ctx.globalAlpha=p.alpha;ctx.fillStyle='#f4f4f4';ctx.fillText('N',p.x,p.y);}
+        ctx.globalAlpha=1;button.disabled=false;button.textContent='REPLAY';running=false;
+      }
     }
-    replayButton.hidden = false;
+    drawIdle();raf=requestAnimationFrame(frame);
   }
-}
 
-startButton.addEventListener('click', begin);
-replayButton.addEventListener('click', () => {
-  started = false;
-  intro.classList.remove('hide');
-  replayButton.hidden = true;
-  drawIdle();
-});
-reference.addEventListener('load', resize);
-window.addEventListener('resize', resize);
-resize();
+  image.onload=()=>{buildPoints();status.textContent='';button.disabled=false;};
+  image.onerror=()=>{button.disabled=true;status.textContent='Could not load reference.jpg';};
+  button.addEventListener('click',start);
+  window.addEventListener('resize',resize);
+  button.disabled=true;status.textContent='Preparing portrait…';resize();
+})();
